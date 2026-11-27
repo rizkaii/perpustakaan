@@ -12,25 +12,36 @@ class MemberController extends Controller
 {
     public function index(): View
     {
-        $members = Member::latest()->get();
-        return view('members.index', compact('members'));
+        $members = Member::with('user')->latest()->get();
+        $users = \App\Models\User::where('role', 'user')
+            ->whereDoesntHave('member')
+            ->get();
+        return view('members.index', compact('members', 'users'));
     }
 
     public function create(): View
     {
-        return view('members.create');
+        $users = \App\Models\User::where('role', 'user')
+            ->whereDoesntHave('member')
+            ->get();
+        return view('members.create', compact('users'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'user_id'     => 'required|exists:users,id|unique:members,user_id',
             'nama'        => 'required|string|max:150',
-            'no_anggota'  => 'required|string|max:20|unique:members,no_anggota',
             'email'       => 'required|email|max:100|unique:members,email',
             'no_telp'     => 'nullable|string|max:20',
             'alamat'      => 'nullable|string',
             'foto'        => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'status'      => 'required|in:active,inactive',
         ]);
+
+        // Generate nomor anggota otomatis
+        $member = new Member();
+        $validated['no_anggota'] = $member->generateNoAnggota();
 
         if ($request->hasFile('foto')) {
             $validated['foto'] = $request->file('foto')->store('members', 'public');
@@ -49,18 +60,25 @@ class MemberController extends Controller
 
     public function edit(Member $member): View
     {
-        return view('members.edit', compact('member'));
+        $users = \App\Models\User::where('role', 'user')
+            ->where(function($query) use ($member) {
+                $query->whereDoesntHave('member')
+                      ->orWhere('id', $member->user_id);
+            })
+            ->get();
+        return view('members.edit', compact('member', 'users'));
     }
 
     public function update(Request $request, Member $member): RedirectResponse
     {
         $validated = $request->validate([
+            'user_id'     => 'required|exists:users,id|unique:members,user_id,' . $member->id,
             'nama'        => 'required|string|max:150',
-            'no_anggota'  => 'required|string|max:20|unique:members,no_anggota,' . $member->id,
             'email'       => 'required|email|max:100|unique:members,email,' . $member->id,
             'no_telp'     => 'nullable|string|max:20',
             'alamat'      => 'nullable|string',
             'foto'        => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'status'      => 'required|in:active,inactive',
         ]);
 
         if ($request->hasFile('foto')) {
@@ -79,6 +97,12 @@ class MemberController extends Controller
 
     public function destroy(Member $member): RedirectResponse
     {
+        // Cek apakah member masih punya peminjaman aktif
+        $activeBorrowings = $member->activeBorrowings()->count();
+        if ($activeBorrowings > 0) {
+            return back()->with('error', 'Tidak dapat menghapus anggota yang masih memiliki peminjaman aktif.');
+        }
+
         if ($member->foto) {
             Storage::disk('public')->delete($member->foto);
         }

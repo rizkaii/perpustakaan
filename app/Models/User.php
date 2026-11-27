@@ -41,4 +41,24 @@ class User extends Authenticatable
     {
         return $this->role === 'user';
     }
+
+    public function borrowings()
+    {
+        return $this->hasMany(Borrowing::class, 'user_id');
+    }
+
+    public function activeBorrowings()
+    {
+        return $this->hasMany(Borrowing::class, 'user_id')->whereIn('status', ['approved', 'borrowed']);
+    }
+
+    public function member()
+    {
+        return $this->hasOne(Member::class);
+    }
+
+    public function isMember(): bool
+    {
+        return $this->member !== null && $this->member->isActive();
+    }
 }

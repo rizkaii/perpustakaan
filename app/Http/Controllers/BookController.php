@@ -13,7 +13,10 @@ class BookController extends Controller
 {
     public function index(): View
     {
-        $books = Book::with('category')->latest()->get();
+        $books = Book::with('category')
+            ->withSum('activeBorrowings as total_dipinjam', 'jumlah')
+            ->latest()
+            ->get();
         return view('books.index', compact('books'));
     }
 
@@ -33,11 +36,18 @@ class BookController extends Controller
             'category_id'  => 'required|exists:categories,id',
             'isbn'         => 'required|string|max:20|unique:books,isbn',
             'stok'         => 'required|integer|min:0',
-            'cover'        => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'cover_url'    => 'nullable|url|max:500',
+            'cover_file'   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
-        if ($request->hasFile('cover')) {
-            $validated['cover'] = $request->file('cover')->store('covers', 'public');
+        // Handle cover upload
+        if ($request->hasFile('cover_file') && $request->file('cover_file')->isValid()) {
+            $path = $request->file('cover_file')->store('covers', 'public');
+            $validated['cover_upload'] = $path;
+            $validated['cover_type']   = 'upload';
+            unset($validated['cover_url']);
+        } elseif (!empty($validated['cover_url'])) {
+            $validated['cover_type'] = 'url';
         }
 
         Book::create($validated);
@@ -68,15 +78,33 @@ class BookController extends Controller
             'category_id'  => 'required|exists:categories,id',
             'isbn'         => 'required|string|max:20|unique:books,isbn,' . $book->id,
             'stok'         => 'required|integer|min:0',
-            'cover'        => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'cover_url'    => 'nullable|url|max:500',
+            'cover_file'   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
-        if ($request->hasFile('cover')) {
-            // Hapus cover lama jika ada
-            if ($book->cover) {
-                Storage::disk('public')->delete($book->cover);
+        // Handle cover upload
+        if ($request->hasFile('cover_file') && $request->file('cover_file')->isValid()) {
+            // Delete old uploaded cover
+            if ($book->cover_upload) {
+                Storage::disk('public')->delete($book->cover_upload);
             }
-            $validated['cover'] = $request->file('cover')->store('covers', 'public');
+            $path = $request->file('cover_file')->store('covers', 'public');
+            $validated['cover_upload'] = $path;
+            $validated['cover_type']   = 'upload';
+            $validated['cover_url']    = null;
+        } elseif ($request->boolean('remove_cover')) {
+            if ($book->cover_upload) {
+                Storage::disk('public')->delete($book->cover_upload);
+            }
+            $validated['cover_upload'] = null;
+            $validated['cover_url']    = null;
+            $validated['cover_type']   = 'url';
+        } elseif (!empty($validated['cover_url'])) {
+            if ($book->cover_upload) {
+                Storage::disk('public')->delete($book->cover_upload);
+            }
+            $validated['cover_upload'] = null;
+            $validated['cover_type']   = 'url';
         }
 
         $book->update($validated);
@@ -87,8 +115,15 @@ class BookController extends Controller
 
     public function destroy(Book $book): RedirectResponse
     {
-        if ($book->cover) {
-            Storage::disk('public')->delete($book->cover);
+        // Cek apakah buku sedang dipinjam
+        $activeBorrowings = $book->activeBorrowings()->count();
+        if ($activeBorrowings > 0) {
+            return back()->with('error', 'Tidak dapat menghapus buku yang sedang dipinjam.');
+        }
+
+        // Delete uploaded cover file if exists
+        if ($book->cover_upload) {
+            Storage::disk('public')->delete($book->cover_upload);
         }
 
         $book->delete();

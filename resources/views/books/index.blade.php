@@ -59,16 +59,11 @@
                         onmouseover="this.style.background='#fafbff'" onmouseout="this.style.background=''">
                         <td class="py-3.5 px-3 text-xs" style="color:#cbd5e1;">{{ $loop->iteration }}</td>
                         <td class="py-3.5 px-3">
-                            @if($book->cover)
-                                <img src="{{ Storage::url($book->cover) }}" alt="Cover"
-                                     class="w-9 h-13 rounded-lg object-cover" style="border:1px solid #eef0f6;">
-                            @else
-                                <div class="w-9 h-13 rounded-lg flex items-center justify-center" style="background:#f8f9fc; border:1px solid #eef0f6; width:2.25rem; height:3.25rem;">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" style="color:#c4b5fd;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253" />
-                                    </svg>
-                                </div>
-                            @endif
+                            <div class="w-9 h-13 rounded-lg overflow-hidden flex-shrink-0" style="width:2.25rem; height:3.25rem; border:1px solid #eef0f6;">
+                                <img src="{{ $book->cover_image }}" alt="{{ $book->judul }}"
+                                     class="w-full h-full object-cover"
+                                     onerror="this.onerror=null; this.src='https://via.placeholder.com/90x130/7c3aed/ffffff?text=No+Cover';">
+                            </div>
                         </td>
                         <td class="py-3.5 px-3">
                             <p class="font-semibold text-slate-800 text-sm">{{ $book->judul }}</p>
@@ -84,10 +79,17 @@
                         <td class="py-3.5 px-3 text-sm" style="color:#475569;">{{ $book->penerbit }}</td>
                         <td class="py-3.5 px-3 text-center text-sm" style="color:#475569;">{{ $book->tahun_terbit }}</td>
                         <td class="py-3.5 px-3 text-center">
-                            <span class="inline-flex items-center justify-center min-w-8 px-2 py-1 rounded-full text-xs font-bold"
-                                  style="{{ $book->stok > 0 ? 'background:#dcfce7;color:#16a34a;' : 'background:#fee2e2;color:#dc2626;' }}">
-                                {{ $book->stok }}
-                            </span>
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="inline-flex items-center justify-center min-w-8 px-2 py-1 rounded-full text-xs font-bold"
+                                      style="{{ $book->stok > 0 ? 'background:#dcfce7;color:#16a34a;' : 'background:#fee2e2;color:#dc2626;' }}">
+                                    {{ $book->stok }}
+                                </span>
+                                @if($book->stokTersedia < $book->stok)
+                                    <span class="text-xs text-orange-600 font-medium">
+                                        {{ $book->stokTersedia }} tersedia
+                                    </span>
+                                @endif
+                            </div>
                         </td>
                         <td class="py-3.5 px-3">
                             <div class="flex items-center justify-center gap-1.5">
