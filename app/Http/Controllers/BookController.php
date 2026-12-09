@@ -11,6 +11,7 @@ use Illuminate\View\View;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class BookController extends Controller
 {
@@ -37,7 +38,12 @@ class BookController extends Controller
             'penerbit'     => 'required|string|max:150',
             'tahun_terbit' => 'required|digits:4|integer|min:1000|max:' . date('Y'),
             'category_id'  => 'required|exists:categories,id',
-            'isbn'         => 'required|string|max:20|unique:books,isbn',
+            'isbn'         => [
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('books', 'isbn')->whereNull('deleted_at'),
+            ],
             'stok'         => 'required|integer|min:0',
             'cover_url'    => 'nullable|url|max:500',
             'cover_file'   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
@@ -78,7 +84,12 @@ class BookController extends Controller
             'penerbit'     => 'required|string|max:150',
             'tahun_terbit' => 'required|digits:4|integer|min:1000|max:' . date('Y'),
             'category_id'  => 'required|exists:categories,id',
-            'isbn'         => 'required|string|max:20|unique:books,isbn,' . $book->id,
+            'isbn'         => [
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('books', 'isbn')->ignore($book->id)->whereNull('deleted_at'),
+            ],
             'stok'         => 'required|integer|min:0',
             'cover_url'    => 'nullable|url|max:500',
             'cover_file'   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
@@ -109,15 +120,22 @@ class BookController extends Controller
 
     public function destroy(Book $book): RedirectResponse
     {
-        // Cek apakah buku sedang dipinjam
-        $activeBorrowings = $book->activeBorrowings()->count();
-        if ($activeBorrowings > 0) {
-            return back()->with('error', 'Tidak dapat menghapus buku yang sedang dipinjam.');
+        // Blokir hapus jika buku masih sedang dipinjam atau ada pengajuan pending
+        $hasOngoingBorrowings = $book->borrowings()
+            ->whereIn('status', ['pending', 'approved', 'borrowed'])
+            ->exists();
+
+        if ($hasOngoingBorrowings) {
+            return back()->with('error', 'Tidak dapat menghapus buku yang sedang dipinjam atau memiliki pengajuan pending.');
         }
 
-        $this->deleteCoverFile($book->cover_upload);
-
-        $book->delete();
+        // Jika ada riwayat peminjaman selesai/ditolak, soft-delete agar riwayat tetap aman tanpa error FK
+        if ($book->borrowings()->exists()) {
+            $book->delete();
+        } else {
+            $this->deleteCoverFile($book->cover_upload);
+            $book->forceDelete();
+        }
 
         return redirect()->route('books.index')
             ->with('success', 'Buku berhasil dihapus.');

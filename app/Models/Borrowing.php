@@ -49,7 +49,7 @@ class Borrowing extends Model
 
     public function book(): BelongsTo
     {
-        return $this->belongsTo(Book::class, 'book_id');
+        return $this->belongsTo(Book::class, 'book_id')->withTrashed();
     }
 
     public function approvedBy(): BelongsTo
