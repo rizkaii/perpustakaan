@@ -12,10 +12,15 @@
             {{-- Info Sambutan --}}
             <div class="space-y-3 max-w-2xl">
                 <div class="flex items-center gap-2 flex-wrap">
-                    @if(auth()->user()->isMember())
+                    @if(auth()->user()->isActiveMember())
                         <span class="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
                             Anggota Aktif: {{ auth()->user()->member->no_anggota }}
+                        </span>
+                    @elseif(auth()->user()->isMember())
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 px-3 py-1 rounded-full">
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                            Keanggotaan Nonaktif: {{ auth()->user()->member->no_anggota }}
                         </span>
                     @else
                         <span class="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full">

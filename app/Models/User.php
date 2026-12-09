@@ -59,6 +59,11 @@ class User extends Authenticatable
 
     public function isMember(): bool
     {
+        return $this->member !== null;
+    }
+
+    public function isActiveMember(): bool
+    {
         return $this->member !== null && $this->member->isActive();
     }
 }

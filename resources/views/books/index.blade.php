@@ -62,7 +62,7 @@
                             <div class="w-9 h-13 rounded-lg overflow-hidden flex-shrink-0" style="width:2.25rem; height:3.25rem; border:1px solid #eef0f6;">
                                 <img src="{{ $book->cover_image }}" alt="{{ $book->judul }}"
                                      class="w-full h-full object-cover"
-                                     onerror="this.onerror=null; this.src='https://via.placeholder.com/90x130/7c3aed/ffffff?text=No+Cover';">
+                                     onerror="this.onerror=null; this.src='{{ asset('images/default-book-cover.png') }}';">
                             </div>
                         </td>
                         <td class="py-3.5 px-3">

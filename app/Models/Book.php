@@ -52,9 +52,9 @@ class Book extends Model
 
     public function getCoverImageAttribute(): string
     {
-        // Priority: upload file > cover_url > legacy cover > placeholder
+        // Priority: uploaded file > cover_url > legacy cover > default placeholder
         if ($this->cover_type === 'upload' && $this->cover_upload) {
-            return asset('storage/' . $this->cover_upload);
+            return $this->resolveStoredCoverUrl($this->cover_upload);
         }
 
         if ($this->cover_url) {
@@ -62,10 +62,34 @@ class Book extends Model
         }
 
         if ($this->cover) {
-            return asset('storage/' . $this->cover);
+            if (str_starts_with($this->cover, 'http://') || str_starts_with($this->cover, 'https://')) {
+                return $this->cover;
+            }
+            return $this->resolveStoredCoverUrl($this->cover);
         }
 
-        // Generate a gradient placeholder with book initials
+        return asset('images/default-book-cover.png');
+    }
+
+    /**
+     * Resolve relative cover path from public/, public/images/, or storage/app/public/.
+     */
+    private function resolveStoredCoverUrl(string $path): string
+    {
+        $normalized = ltrim(str_replace('\\', '/', $path), '/');
+
+        if (file_exists(public_path($normalized))) {
+            return asset($normalized);
+        }
+
+        if (file_exists(public_path('images/' . $normalized))) {
+            return asset('images/' . $normalized);
+        }
+
+        if (file_exists(storage_path('app/public/' . $normalized))) {
+            return asset('storage/' . $normalized);
+        }
+
         return asset('images/default-book-cover.png');
     }
 }

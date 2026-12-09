@@ -2,36 +2,61 @@
 
 @section('title', 'Edit Anggota')
 @section('page-title', 'Edit Anggota')
-@section('page-subtitle', 'Ubah data anggota perpustakaan')
+@section('page-subtitle', 'Ubah data anggota dan sinkronisasi akun user')
 
 @section('content')
 <div class="max-w-2xl">
     <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
 
         {{-- Card Header --}}
-        <div class="px-6 py-4 border-b border-slate-100 flex items-center gap-3">
-            <a href="{{ route('members.index') }}"
-               class="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-            </a>
-            <div>
-                <h2 class="text-sm font-semibold text-slate-700">Edit Anggota</h2>
-                <p class="text-xs text-slate-400">{{ $member->nama }} — {{ $member->no_anggota }}</p>
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="{{ route('members.index') }}"
+                   class="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                </a>
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-700">Edit Anggota</h2>
+                    <p class="text-xs text-slate-400">{{ $member->nama }} — {{ $member->no_anggota }}</p>
+                </div>
             </div>
+            <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+                {{ $member->no_anggota }}
+            </span>
         </div>
 
         <form action="{{ route('members.update', $member) }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-5">
             @csrf
             @method('PUT')
 
+            {{-- Akun User Terhubung --}}
+            <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4">
+                <label for="user_id" class="block text-sm font-semibold text-indigo-950 mb-1.5">
+                    Akun User Terhubung <span class="text-red-500">*</span>
+                </label>
+                <select id="user_id" name="user_id" required
+                        class="w-full border rounded-lg px-3.5 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition {{ $errors->has('user_id') ? 'border-red-400 bg-red-50' : 'border-indigo-300' }}">
+                    <option value="">-- Pilih Akun User --</option>
+                    @foreach($users as $user)
+                        <option value="{{ $user->id }}" {{ old('user_id', $member->user_id) == $user->id ? 'selected' : '' }}>
+                            {{ $user->name }} ({{ $user->email }})
+                        </option>
+                    @endforeach
+                </select>
+                <p class="text-xs text-indigo-700 mt-1.5">Perubahan nama dan email anggota akan otomatis disinkronkan ke akun user terpilih.</p>
+                @error('user_id')
+                    <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
             {{-- Foto --}}
             <div class="flex items-center gap-5">
                 <div class="relative w-20 h-20">
                     <div class="w-20 h-20 rounded-full border-2 border-slate-200 overflow-hidden bg-slate-100 flex items-center justify-center">
-                        @if($member->foto)
-                            <img id="fotoPreview" src="{{ Storage::url($member->foto) }}" alt="Foto"
+                        @if($member->foto_url)
+                            <img id="fotoPreview" src="{{ $member->foto_url }}" alt="Foto"
                                  class="w-full h-full object-cover">
                         @else
                             <img id="fotoPreview" src="#" alt="Preview" class="w-full h-full object-cover hidden">
@@ -59,7 +84,7 @@
                 </div>
             </div>
 
-            {{-- Nama & No Anggota --}}
+            {{-- Nama & Status --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
                     <label for="nama" class="block text-sm font-medium text-slate-700 mb-1.5">
@@ -73,13 +98,15 @@
                     @enderror
                 </div>
                 <div>
-                    <label for="no_anggota" class="block text-sm font-medium text-slate-700 mb-1.5">
-                        No. Anggota <span class="text-red-500">*</span>
+                    <label for="status" class="block text-sm font-medium text-slate-700 mb-1.5">
+                        Status Keanggotaan <span class="text-red-500">*</span>
                     </label>
-                    <input type="text" id="no_anggota" name="no_anggota"
-                        value="{{ old('no_anggota', $member->no_anggota) }}" placeholder="Contoh: AGT-0001"
-                        class="w-full border rounded-lg px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition font-mono {{ $errors->has('no_anggota') ? 'border-red-400 bg-red-50' : 'border-slate-300' }}">
-                    @error('no_anggota')
+                    <select id="status" name="status"
+                        class="w-full border rounded-lg px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition {{ $errors->has('status') ? 'border-red-400 bg-red-50' : 'border-slate-300' }}">
+                        <option value="active" {{ old('status', $member->status) === 'active' ? 'selected' : '' }}>Aktif (Dapat Meminjam)</option>
+                        <option value="inactive" {{ old('status', $member->status) === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
+                    </select>
+                    @error('status')
                         <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
                     @enderror
                 </div>

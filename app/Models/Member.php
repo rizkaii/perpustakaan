@@ -39,13 +39,37 @@ class Member extends Model
         return $this->status === 'active';
     }
 
+    public function getFotoUrlAttribute(): ?string
+    {
+        if (!$this->foto) {
+            return null;
+        }
+
+        $normalized = ltrim(str_replace('\\', '/', $this->foto), '/');
+
+        if (file_exists(public_path($normalized))) {
+            return asset($normalized);
+        }
+
+        if (file_exists(public_path('images/' . $normalized))) {
+            return asset('images/' . $normalized);
+        }
+
+        if (file_exists(storage_path('app/public/' . $normalized))) {
+            return asset('storage/' . $normalized);
+        }
+
+        return null;
+    }
+
     public function generateNoAnggota(): string
     {
         $year = date('Y');
-        $latest = self::whereYear('created_at', $year)->latest('id')->first();
-        
+        $prefix = 'M-' . $year . '-';
+        $latest = self::where('no_anggota', 'like', $prefix . '%')->orderByDesc('id')->first();
+
         $number = $latest ? intval(substr($latest->no_anggota, -4)) + 1 : 1;
-        
-        return 'M-' . $year . '-' . str_pad($number, 4, '0', STR_PAD_LEFT);
+
+        return $prefix . str_pad($number, 4, '0', STR_PAD_LEFT);
     }
 }

@@ -161,8 +161,10 @@
                         </div>
                         <div class="text-left text-xs leading-tight">
                             <p class="font-bold text-slate-800">{{ auth()->user()->name }}</p>
-                            @if(auth()->user()->isMember())
+                            @if(auth()->user()->isActiveMember())
                                 <span class="text-[10px] font-semibold text-emerald-600">Anggota: {{ auth()->user()->member->no_anggota }}</span>
+                            @elseif(auth()->user()->isMember())
+                                <span class="text-[10px] font-semibold text-rose-600">Nonaktif: {{ auth()->user()->member->no_anggota }}</span>
                             @else
                                 <span class="text-[10px] font-medium text-amber-600">Bukan Anggota</span>
                             @endif

@@ -6,8 +6,11 @@ use App\Models\Book;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class BookController extends Controller
 {
@@ -40,10 +43,9 @@ class BookController extends Controller
             'cover_file'   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
-        // Handle cover upload
+        // Handle cover upload directly into public/images/covers
         if ($request->hasFile('cover_file') && $request->file('cover_file')->isValid()) {
-            $path = $request->file('cover_file')->store('covers', 'public');
-            $validated['cover_upload'] = $path;
+            $validated['cover_upload'] = $this->storeCoverFile($request->file('cover_file'));
             $validated['cover_type']   = 'upload';
             unset($validated['cover_url']);
         } elseif (!empty($validated['cover_url'])) {
@@ -82,27 +84,19 @@ class BookController extends Controller
             'cover_file'   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
-        // Handle cover upload
+        // Handle cover upload directly into public/images/covers
         if ($request->hasFile('cover_file') && $request->file('cover_file')->isValid()) {
-            // Delete old uploaded cover
-            if ($book->cover_upload) {
-                Storage::disk('public')->delete($book->cover_upload);
-            }
-            $path = $request->file('cover_file')->store('covers', 'public');
-            $validated['cover_upload'] = $path;
+            $this->deleteCoverFile($book->cover_upload);
+            $validated['cover_upload'] = $this->storeCoverFile($request->file('cover_file'));
             $validated['cover_type']   = 'upload';
             $validated['cover_url']    = null;
         } elseif ($request->boolean('remove_cover')) {
-            if ($book->cover_upload) {
-                Storage::disk('public')->delete($book->cover_upload);
-            }
+            $this->deleteCoverFile($book->cover_upload);
             $validated['cover_upload'] = null;
             $validated['cover_url']    = null;
             $validated['cover_type']   = 'url';
         } elseif (!empty($validated['cover_url'])) {
-            if ($book->cover_upload) {
-                Storage::disk('public')->delete($book->cover_upload);
-            }
+            $this->deleteCoverFile($book->cover_upload);
             $validated['cover_upload'] = null;
             $validated['cover_type']   = 'url';
         }
@@ -121,14 +115,50 @@ class BookController extends Controller
             return back()->with('error', 'Tidak dapat menghapus buku yang sedang dipinjam.');
         }
 
-        // Delete uploaded cover file if exists
-        if ($book->cover_upload) {
-            Storage::disk('public')->delete($book->cover_upload);
-        }
+        $this->deleteCoverFile($book->cover_upload);
 
         $book->delete();
 
         return redirect()->route('books.index')
             ->with('success', 'Buku berhasil dihapus.');
+    }
+
+    /**
+     * Save uploaded cover directly into public/images/covers so it serves without symlink issues.
+     */
+    private function storeCoverFile(UploadedFile $file): string
+    {
+        $directory = public_path('images/covers');
+        File::ensureDirectoryExists($directory);
+
+        $extension = $file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'jpg';
+        $filename = Str::random(40) . '.' . strtolower($extension);
+        $file->move($directory, $filename);
+
+        return 'images/covers/' . $filename;
+    }
+
+    /**
+     * Delete cover file from public/images or legacy storage/app/public if present.
+     */
+    private function deleteCoverFile(?string $path): void
+    {
+        if (!$path) {
+            return;
+        }
+
+        $normalized = ltrim(str_replace('\\', '/', $path), '/');
+
+        if (File::exists(public_path($normalized))) {
+            File::delete(public_path($normalized));
+        }
+
+        if (File::exists(public_path('images/' . $normalized))) {
+            File::delete(public_path('images/' . $normalized));
+        }
+
+        if (Storage::disk('public')->exists($normalized)) {
+            Storage::disk('public')->delete($normalized);
+        }
     }
 }
